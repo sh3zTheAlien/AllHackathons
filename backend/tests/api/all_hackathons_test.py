@@ -1,8 +1,11 @@
 from datetime import datetime,timedelta
 #from backend.conftest import client
-from utils import add_row,update_row
+##from utils import add_row,update_row
 import time
+import json
 
+# When status is None fallbacks to 'pending' value
+# These tests were afected and changed: test_get_hackathons_status_is_pending_uppercase_value , test_get_hackathons_status_pending
 # TESTING ALL HACKATHONS API | ENDPOINT: /api/hackathons | METHOD: GET
 
 now = datetime.now()
@@ -253,10 +256,12 @@ def test_get_hackathons_status_is_pending_uppercase_value(app, client):
         results = client.get(f"/api/hackathons?status={value}")
         assert results.status_code == 200
 
-        returned_names = [item["name"] for item in results.json]
-        returned_urls = [item["url"] for item in results.json]
-        assert sorted(returned_names) == sorted(["HackathonNoDates", "HackathonNoLocationTags"])
-        assert sorted(returned_urls) == sorted(["hacknodates.com", "hacknolocationtags.com"])
+    print([f"name:{item["name"]} status:{item["status"]}" for item in results.json])
+
+    returned_names = [item["name"] for item in results.json]
+    returned_urls = [item["url"] for item in results.json]
+    assert sorted(returned_names) == sorted(["HackathonMinimal","HackathonNoStatus","HackathonNoDates", "HackathonNoLocationTags"])
+    assert sorted(returned_urls) == sorted(["hackminimal.com","hacknostatus.com","hacknodates.com", "hacknolocationtags.com"])
 
 
 def test_get_hackathons_status_is_published_uppercase_value(app, client):
@@ -373,8 +378,8 @@ def test_get_hackathons_status_pending(app, client):
     assert results.status_code == 200
     returned_names = [item["name"] for item in results.json]
     returned_urls = [item["url"] for item in results.json]
-    assert sorted(returned_names) == sorted(["HackathonNoDates", "HackathonNoLocationTags"])
-    assert sorted(returned_urls) == sorted(["hacknodates.com", "hacknolocationtags.com"])
+    assert sorted(returned_names) == sorted(["HackathonMinimal","HackathonNoStatus","HackathonNoDates", "HackathonNoLocationTags"])
+    assert sorted(returned_urls) == sorted(["hackminimal.com","hacknostatus.com","hacknodates.com", "hacknolocationtags.com"])
 
 
 def test_get_hackathons_status_published(app, client):
@@ -403,7 +408,7 @@ def test_get_hackathons_status_needs_changes(app, client):
     assert results.status_code == 200
     returned_names = [item["name"] for item in results.json]
     returned_urls = [item["url"] for item in results.json]
-    print(type(returned_urls))
+    #print(type(returned_urls))
     assert sorted(returned_names) == sorted(["HackathonNoMode"])
     assert sorted(returned_urls) == sorted(["hacknomode.com"])
     

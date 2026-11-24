@@ -2,10 +2,13 @@ from flask import Flask,jsonify,request
 from database import db,Hackathon,ModeEnum,StatusEnum,MAX_INTERESTCOUNT_VALUE
 from sqlalchemy.exc import IntegrityError 
 from sqlalchemy import or_, and_
-from flask_alembic import Alembic
+from flask_migrate import Migrate
 from werkzeug.exceptions import NotFound
 from datetime import datetime,timedelta
 import os,json,re
+
+# https://flask-migrate.readthedocs.io/en/latest/#alembic-configuration-options
+# Example for db migrations: flask --app main db migrate
 
 #NOTE: If interestCount value is a number whether it is integer or string type it will join the db
 #NOTE: If hasPrize value is a string or bool type since it is validated as a str.lower() it will join the db
@@ -27,11 +30,8 @@ os.makedirs(db_dir,exist_ok=True)
 app = Flask(__name__,instance_path=db_dir)
 app.json.sort_keys = False #prevents alphabetical order when json is returned
 app.config['SQLALCHEMY_DATABASE_URI'] = "sqlite:///hackathon.db"
-app.config['ALEMBIC_RENDER_AS_BATCH'] = True
 db.init_app(app)
-
-alembic = Alembic()
-alembic.init_app(app) 
+migrate = Migrate(app,db)
 
 with app.app_context():
     db.create_all()
@@ -144,7 +144,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                             "hasPrize": None,
                             "prizeDetails": None,
                             "tags": None,
-                            "status": "published",
+                            "status": "pending", #status deafult value is pending (it is also specified inside database.py Hackathon table)
                             "submittedAt": None,
                             "updatedAt": None,
                             "interestCount": None,

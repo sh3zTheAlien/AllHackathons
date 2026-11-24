@@ -49,6 +49,9 @@ def assert_hackathon_created(client, payload,test_contains_time=False):
 
     for field in ["description", "location", "organizer", "tags", "status", "mode", "hasPrize", "prizeDetails", "startDate", "endDate"]:
         expected_value = payload.get(field)
+        
+        if (field is "status") and (payload.get("status") is None): #in case payloads' status is None, then we have to make sure that the defult value is 'pending' 
+            expected_value = "pending" 
 
         if field in ["startDate", "endDate"] and expected_value is not None:
             expected_value = expected_value.replace(" ", "T")

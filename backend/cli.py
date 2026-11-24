@@ -1,13 +1,11 @@
 import click
-import json
-from main import app, validate_parameters2
-from database import db, Hackathon ,Admin, SuperAdmin
-from sqlalchemy import select, exists
+from main import app, validate_parameters2, db
+from database import Hackathon, Admin, SuperAdmin
 from datetime import datetime
 from argon2 import PasswordHasher
 
 #maybe we can a supeadmin exists decorator
-#try to use option in the feature: https://www.google.com/search?q=what+is+the+difference+between+click.argument+and+click.option+in+click+python&sxsrf=AKL5yDihVIj1JbVTcLD-ZXjoF5pirQuC-A%3A1794828373717&udm=50&vsint=&aep=1&ntc=1&cs=1&mstk=AUtExfAtPnrXwgRPPFTiGtCbkRiiK7B2haRaFw4m0Emf2Hin8qheUE2hGlMvggEZm_v63RSc8uniCFUWtXfGjUR41wAeghL1f7c5LAbcsn-VcaXbb_quldXRUX-XczKwqxgx2HZtd1UsyFV7jxqzjRRwPoVsRXFsP2Nb5C15BTq-VSu47f-GNm_okwOo8ksqfeHdMf00IeYdiZv4U7Krra5vpFmPubLkxRulVej8BS31XlIlahZd8WPvZeIGPA&csuir=1
+#try to use click.option in the feature: https://www.google.com/search?q=what+is+the+difference+between+click.argument+and+click.option+in+click+python&sxsrf=AKL5yDihVIj1JbVTcLD-ZXjoF5pirQuC-A%3A1794828373717&udm=50&vsint=&aep=1&ntc=1&cs=1&mstk=AUtExfAtPnrXwgRPPFTiGtCbkRiiK7B2haRaFw4m0Emf2Hin8qheUE2hGlMvggEZm_v63RSc8uniCFUWtXfGjUR41wAeghL1f7c5LAbcsn-VcaXbb_quldXRUX-XczKwqxgx2HZtd1UsyFV7jxqzjRRwPoVsRXFsP2Nb5C15BTq-VSu47f-GNm_okwOo8ksqfeHdMf00IeYdiZv4U7Krra5vpFmPubLkxRulVej8BS31XlIlahZd8WPvZeIGPA&csuir=1
 
 def is_superadmin(superadmin_password_given,superadmin_username_given=None):
     
@@ -41,7 +39,7 @@ def is_admin(admin_name:str,admin_password:str):
         return False, str(e)
     
 def authenticate_admins():
-    
+
 	#TODO: Later implement another func that will update each admins'stats 
 
 	# Making sure that the user is one of the admins
@@ -62,27 +60,30 @@ def superadmin_table_is_empty():
     is_empty =  True if db.session.query(SuperAdmin).first() is None else False
     return is_empty
 
-@app.cli.command("list-admins")
+@app.cli.command("list-all-admins")
 def list_admins():
 	all_admins = Admin.query.all()
 	
 	#Checking if all_admins are empty or not
 	if not all_admins: 
-		return click.echo("No admins found.")
+		click.echo("No admins found.")
+		return False
 
 	click.echo("Username | Email | Joined | Last Login | Hackathons Approved | Hackathons Rejected | Request Status \n")
 	for admin in all_admins:
-		click.echo(f"{admin.username} | {admin.email} | {admin.joined} | {admin.last_login} | {admin.hackathons_approved} | {admin.hackathons_rejected} | {admin.request_status.value} \n")
+		click.echo(f"{admin.username} | {admin.email} | {admin.joined} | {admin.last_login} | {admin.hackathons_approved} | {admin.hackathons_rejected} \n")
+	
+	return True
 
 @app.cli.command("create-superadmin")
-@click.argument("username", required=True, help="The username of the super admin.")
-@click.argument("email", required=True, help="The email of the super admin.")
-@click.argument("password", required=True, help="The password of the super admin.")
+@click.option("--username", required=True, help="The username of the super admin.")
+@click.option("--email", required=True, help="The email of the super admin.")
+@click.option("--password", required=True, help="The password of the super admin.")
 def create_superadmin(username,email,password):
     
     # Checking if a superadmin already exists by verifying if the superadmin table is empty or not
 	if not superadmin_table_is_empty():
-		return click.echo("A super admin already exists.")
+		click.echo("A super admin already exists.")
 
 	# Hash the password and create a new superadmin instance
 	ph = PasswordHasher()
@@ -100,9 +101,9 @@ def create_superadmin(username,email,password):
 
 
 @app.cli.command("create-admin")
-@click.argument("username", required=True, help="The username of the new admin.")
-@click.argument("email", required=True, help="The email of the new admin.")
-@click.argument("password", required=True, help="The password of the new admin.")
+@click.option("--username", required=True, help="The username of the new admin.")
+@click.option("--email", required=True, help="The email of the new admin.")
+@click.option("--password", required=True, help="The password of the new admin.")
 def create_admin(username,email,password):
     
     """
@@ -127,12 +128,12 @@ def create_admin(username,email,password):
         click.echo(f"Admin '{username}' created successfully.")
     except Exception as e:
         click.echo(f"Error creating admin: {e}")
-        
+
 @app.cli.command("update-admin")
-@click.argument("username", required=True, help="The username of the admin that you want to update.")
-@click.argument("email", required=True, help="The email of the admin that you want to update.")
+@click.option("--username", required=True, help="The username of the admin that you want to update.")
+@click.option("--email", required=True, help="The email of the admin that you want to update.")
 def update_admin(username,email):
-    
+
     """
     Accessibility: Only SuperAdmin
     """
@@ -167,8 +168,8 @@ def update_admin(username,email):
         click.echo(f"Error updating admin: {e}")
         
 @app.cli.command("delete-admin")
-@click.argument("username", required=True, help="The username of the admin that you want to delete.")
-@click.argument("email", required=True, help="The email of the admin that you want to delete.")
+@click.option("--username", required=True, help="The username of the admin that you want to delete.")
+@click.option("--email", required=True, help="The email of the admin that you want to delete.")
 def delete_admin(username,email):
     
     """
@@ -365,8 +366,6 @@ def delete_hackathon(hackathon_id):
 	# Fetching Hackathon that we want to delete
 	hackathon_to_delete = Hackathon.query.filter_by(id=hackathon_id).first()
 
-	print(hackathon_to_delete)
-
 	if not hackathon_to_delete:
 		click.echo(f"Hackathon with an id of {hackathon_id} was not found")
 
@@ -378,4 +377,18 @@ def delete_hackathon(hackathon_id):
 	except Exception as e:
 		click.echo(f"Error: {e}")
 
-#delete-hackathon: access only from superadmin or admin
+@app.cli.command("cleanup-database")
+def cleanup_db():
+
+	"""
+	Accessibility: All users via terminal can use this comman.
+	Only id of the hackathon is required for you to delete all hackathons.
+	"""
+
+	try:
+		#Admin.query.delete()
+		db.session.remove()  # It deletes stored cache and cleans up the db so there are no conflicts
+		db.drop_all()  # After each test is completed it completely deletes db schema & table.
+		click.echo("Successfully cleaned up database")
+	except Exception as e:
+		click.echo(f"Error:{e}")

@@ -124,7 +124,7 @@ class Hackathon(db.Model): #db has the model class=Base, we can add another base
     hasPrize: Mapped[bool] = mapped_column(Boolean,nullable=True)
     prizeDetails: Mapped[str] = mapped_column(String(MAX_PRIZE_DETAILS_CHARACTERS),nullable=True)
     tags: Mapped[str] = mapped_column(String(MAX_TAGS_CHARACTERS),nullable=True)
-    status: Mapped[StatusEnum] = mapped_column(Enum(StatusEnum),nullable=True) # sqlalchemy's Enum(StatusEnum) restricts this column to only those values: draft,pending,published,needs-change 
+    status: Mapped[StatusEnum] = mapped_column(Enum(StatusEnum),nullable=True,server_default="pending") # sqlalchemy's Enum(StatusEnum) restricts this column to only those values: draft,pending,published,needs-change but status defaults to pending
     submittedAt: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(),nullable=False)
     updatedAt: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(),nullable=False)
     interestCount: Mapped[int] = mapped_column(Integer,nullable=True)

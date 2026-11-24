@@ -1,5 +1,8 @@
 import time
 from datetime import datetime
+
+#import sys
+#sys.path.append("C:/Users/ioann/Desktop/PROJECTS/AllHackathons/backend")
 from database import (MAX_NAME_CHARACTERS, MAX_URL_CHARACTERS, MAX_DESCRIPTION_CHARACTERS,
                       MAX_LOCATION_CHARACTERS, MAX_ORGANIZER_CHARACTERS,
                       MAX_PRIZE_DETAILS_CHARACTERS, MAX_TAGS_CHARACTERS)
