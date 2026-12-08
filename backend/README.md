@@ -118,17 +118,11 @@ curl -X POST http://localhost:5000/api/hackathons \
 ### Update a hackathon
 
 - Method: `PATCH`
-- Path: `/api/<id>`
+- Path: `/api/admin/hakcathon_update/<id>`
 
+You MUST have JWT Token to access this endpoint.
 You can send one or more fields to update. The API will preserve existing values for any field you do not provide.
 
-Example:
-
-```bash
-curl -X PATCH http://localhost:5000/api/1 \
-  -d "name=Updated Hackathon Name" \
-  -d "status=pending"
-```
 
 ## Validation rules
 
@@ -194,18 +188,24 @@ The backend uses SQLite by default and initializes the database on startup.
 Useful commands:
 
 ```bash
-# Migration helpers written in utils.py
-python utils.py --migrate
-python utils.py --upgrade
-python utils.py --current_migrations
-python utils.py --delete_rows --ids 1 2 3
-python utils.py --delete_all_rows
-python utils.py --cleanup_db
+# Migration helper link and example commands
 
-# Manual database row operations via flask cli
-python --app cli add-hackathon --name "Example Hackathon" --url "https://example.com" --status published --mode hybrid --location "Drama"
-python utils.py update-hackathon --hackathon_id 1 --name "Updated Hackathon" --status pending
-python --app cli delete-hackathon --hackathon_id 1
+https://flask-migrate.readthedocs.io/en/latest/#alembic-configuration-options
+
+flask --app main db migrate
+flask --app main db check
+flask --app main db list-templates
+
+
+# Manual database row operations via flask cli for Hackathons
+flask --app cli add-hackathon --name "Example Hackathon" --url "https://example.com" --status published --mode hybrid --location "Drama"
+flask --app cli update-hackathon --hackathon_id 1 --name "Updated Hackathon" --status pending
+flask --app cli delete-hackathon --hackathon_id 1
+
+
+# Manual database row operations via flask cli for Admin Panel
+flask --app cli create-superadmin --username "superadmin" --email "superadmin@mail.com" --password "superadminpassword"
+flask --app cli update-admin --username "Admin1" --email "admin1@mail.com"
 ```
 
 Notes:

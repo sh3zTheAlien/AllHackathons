@@ -10,6 +10,10 @@ from argon2 import PasswordHasher
 def is_superadmin(superadmin_password_given,superadmin_username_given=None):
     
     superadmin = SuperAdmin.query.first()
+    
+    if not superadmin:
+        return False , "Superadmin not found."
+
     superadmin_actual_name = superadmin.username
     superadmin_actual_password = superadmin.password
     

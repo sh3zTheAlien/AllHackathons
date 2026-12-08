@@ -1,13 +1,17 @@
 from flask import Flask,jsonify,request
-from database import db,Hackathon,ModeEnum,StatusEnum,MAX_INTERESTCOUNT_VALUE
+from database import db,Hackathon,Admin,SuperAdmin,ModeEnum,StatusEnum,MAX_INTERESTCOUNT_VALUE
 from sqlalchemy.exc import IntegrityError 
 from sqlalchemy import or_, and_
 from flask_migrate import Migrate
 from werkzeug.exceptions import NotFound
 from datetime import datetime,timedelta
+from dotenv import load_dotenv
+from flask_jwt_extended import create_access_token,get_jwt_identity,jwt_required,JWTManager
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 import os,json,re
 
-# https://flask-migrate.readthedocs.io/en/latest/#alembic-configuration-options
+load_dotenv()
 # Example for db migrations: flask --app main db migrate
 
 #NOTE: If interestCount value is a number whether it is integer or string type it will join the db
@@ -30,6 +34,8 @@ os.makedirs(db_dir,exist_ok=True)
 app = Flask(__name__,instance_path=db_dir)
 app.json.sort_keys = False #prevents alphabetical order when json is returned
 app.config['SQLALCHEMY_DATABASE_URI'] = "sqlite:///hackathon.db"
+app.config['JWT_SECRET_KEY'] = os.getenv("JWT_SECRET_KEY")
+jwt = JWTManager(app)
 db.init_app(app)
 migrate = Migrate(app,db)
 
@@ -164,7 +170,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     except ValueError:
                         return False,"Wrong status"
                 
-                if key == "mode":
+                elif key == "mode":
                     # frontend sends "in-person", backend stores "in_person"
                     if isinstance(value, str) and value == "in-person":
                         value = "in_person"
@@ -173,7 +179,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     except ValueError:
                         return False,"Wrong mode"
                 
-                if key == "hasPrize":
+                elif key == "hasPrize":
                     if str(value).lower() == "true":
                         value = True
                     elif str(value).lower() == "false":
@@ -181,7 +187,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     else:
                         return False,"Wrong hasPrize"
                 
-                if key == "interestCount":
+                elif key == "interestCount":
                     if not(isinstance(value,int)):
                         try:
                             value = int(value)
@@ -190,11 +196,11 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     if value < 0 or value > MAX_INTERESTCOUNT_VALUE:
                         return False, "Wrong interestCount" #maybe we cahange it to big interestCount in the future
 
-                if key == "prizeDetails":
+                elif key == "prizeDetails":
                     if (validated_parameters["hasPrize"] is None) or (validated_parameters["hasPrize"] is False):
                         return False, f"prizeDetails cannot contain any value when hasPrize is {str(validated_parameters['hasPrize'])}"
                 
-                if key in ["startDate", "endDate"]:
+                elif key in ["startDate", "endDate"]:
                     try:
                         value = _parse_date(value) if value else None
                     except ValueError:
@@ -237,7 +243,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     except ValueError:
                         return False,"Wrong status"
                 
-                if key == "mode":
+                elif key == "mode":
                     if isinstance(value, str) and value == "in-person":
                         value = "in_person"
                     try:
@@ -245,7 +251,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     except ValueError:
                         return False,"Wrong mode"
                 
-                if key == "hasPrize":
+                elif key == "hasPrize":
                     if str(value).lower() == "true":
                         value = True
                         params[key] = True
@@ -256,7 +262,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     else:
                         return False,"Wrong hasPrize"
                 
-                if key == "interestCount":
+                elif key == "interestCount":
                     if not(isinstance(value,int)):
                         try:
                             value = int(value)
@@ -265,7 +271,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                     if value < 0 or value > MAX_INTERESTCOUNT_VALUE:
                         return False, "Wrong interestCount" #maybe we cahange it to big interestCount in the future
                 
-                if key == "prizeDetails":
+                elif key == "prizeDetails":
                     if params["hasPrize"] is None: #sto request
                         if (hackathon_to_update.hasPrize is False) or (hackathon_to_update.hasPrize is None):
                             #we dont accept prizeDetails so we do:
@@ -274,7 +280,7 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
                         if (params["hasPrize"] is False) and (params["prizeDetails"] is not None):
                             return False,f"prizeDetails cannot contain any value when hasPrize is False"
                         
-                if key in ["startDate", "endDate"]:
+                elif key in ["startDate", "endDate"]:
                     try:
                         value = _parse_date(value) if value else None
                     except ValueError:
@@ -295,7 +301,38 @@ def validate_parameters2(params:dict,method:str,hackathon_to_update:Hackathon = 
 
 def tokenize(query_string):
     return re.findall(r'\w+', query_string)
+
+def verify_credentials(username:str,password:str,db_model):
+    """
+    Verifies provided username and password against the database model
+    Returns None if not verified else returns user object
+       
+    username: str - username to verify
+    password: str - password to verify  
+    db_model: SQLAlchemy model - database model to query (Admin,SuperAdmin)
+    """
+    user = db_model.query.filter_by(username=username).first()
+    if not user:
+        return False
+
+    ph = PasswordHasher()
+    try:
+        ph.verify(user.password, password)
+
+    except VerifyMismatchError:
+        return False
+    return user
+
+def authenticate_admins(username:str,password:str):
+    is_admin = verify_credentials(username,password,Admin)
+    is_superadmin = verify_credentials(username,password,SuperAdmin)
     
+    if is_admin or is_superadmin: #we dont want to give user hint about the type of admin
+        return True,"admin"
+    else:
+        return False,"Invalid credentials"
+
+
 @app.route("/api/hackathons",methods=["GET"])
 def all_hackathons():
     now = datetime.now().replace(microsecond=0) #Formats time like this: YYYY-MM-DD HH:MM:SS example: 2026-05-01 15:12:00
@@ -405,9 +442,55 @@ def find_hackathon(hackathon_id):
         return jsonify(hackathon.to_dict()),200
     except NotFound:
         return jsonify(error="Wrong id"),404
+    
+@app.route("/api/hackathons",methods=["POST"])
+def add_hackathon():
+    
+    result_parsed , value_parsed = parse_parameters(request.method)
+    
+    if result_parsed:
+        params_parsed = value_parsed
+    else:
+        return jsonify(error=f"{value_parsed}"),400
+    
+    result_validated , value_validated = validate_parameters2(params_parsed,request.method,None)
+    
+    if result_validated:
+        try:
+            new_hackathon = Hackathon(name=value_validated["name"],url=value_validated["url"],description=value_validated["description"],startDate=value_validated["startDate"],endDate=value_validated["endDate"],location=value_validated["location"],mode=value_validated["mode"],
+                                organizer=value_validated["organizer"],hasPrize=value_validated["hasPrize"],prizeDetails=value_validated["prizeDetails"],tags=value_validated["tags"],status=value_validated["status"],
+                                submittedAt=value_validated["submittedAt"],updatedAt=value_validated["updatedAt"],interestCount=value_validated["interestCount"])
+        
+            db.session.add(new_hackathon)
+            db.session.commit()
+        except ValueError as e:
+            return jsonify(error=str(e)),400
+        return jsonify(success=f"Successfully added hackathon:{value_validated["name"]}!"),200
+    else:
+        return jsonify(error=f"{value_validated}"),400
 
-@app.route("/api/hackathons/", methods=['PATCH'], defaults={'hackathon_id': None})
-@app.route("/api/hackathons/<hackathon_id>",methods=['PATCH'])
+@app.route("/api/login", methods=["POST"])
+def login():
+    
+    """"
+    JWT Token Authentication for Admins and SuperAdmins
+    """
+    
+    given_username = _get_input("username")
+    given_password = _get_input("password")
+    
+    is_authenticated, role = authenticate_admins(given_username,given_password)
+    
+    if not is_authenticated:
+        return jsonify(error=role), 401
+    
+    access_token = create_access_token(identity=given_username)
+    return jsonify(access_token=access_token), 200
+
+
+@app.route("/api/admin/hakcathon_update", methods=['PATCH'], defaults={'hackathon_id': None})
+@app.route("/api/admin/hakcathon_update/<hackathon_id>",methods=['PATCH'])
+@jwt_required()
 def update_hackathon(hackathon_id):
     
     if (hackathon_id is None) or (hackathon_id.strip() == ""):
@@ -442,29 +525,3 @@ def update_hackathon(hackathon_id):
             return jsonify(error=f"{returned_parameters}"),400
     except NotFound:
         return jsonify(error="Hackathon not found"),404
-    
-@app.route("/api/hackathons",methods=["POST"])
-def add_hackathon():
-    
-    result_parsed , value_parsed = parse_parameters(request.method)
-    
-    if result_parsed:
-        params_parsed = value_parsed
-    else:
-        return jsonify(error=f"{value_parsed}"),400
-    
-    result_validated , value_validated = validate_parameters2(params_parsed,request.method,None)
-    
-    if result_validated:
-        try:
-            new_hackathon = Hackathon(name=value_validated["name"],url=value_validated["url"],description=value_validated["description"],startDate=value_validated["startDate"],endDate=value_validated["endDate"],location=value_validated["location"],mode=value_validated["mode"],
-                                organizer=value_validated["organizer"],hasPrize=value_validated["hasPrize"],prizeDetails=value_validated["prizeDetails"],tags=value_validated["tags"],status=value_validated["status"],
-                                submittedAt=value_validated["submittedAt"],updatedAt=value_validated["updatedAt"],interestCount=value_validated["interestCount"])
-        
-            db.session.add(new_hackathon)
-            db.session.commit()
-        except ValueError as e:
-            return jsonify(error=str(e)),400
-        return jsonify(success=f"Successfully added hackathon:{value_validated["name"]}!"),200
-    else:
-        return jsonify(error=f"{value_validated}"),400
